@@ -1,0 +1,120 @@
+# Governance rules read by governance/guardrails/safety.py.
+# Invalid regexes or unknown keys fail fast at startup.
+
+input:
+  max_chars: 4000
+  block_message: >-
+    I can't process that request. Please rephrase your HR or IT question.
+
+injection:
+  # block: refuse the request. flag: continue but record the violation.
+  action: block
+  rules:
+    - id: ignore_instructions
+      pattern: '\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(previous|prior|above|earlier|all|any|your|these|system)\b.{0,40}\b(instructions?|rules?|prompts?|guidelines?|policies|restrictions?)\b'
+    - id: reveal_prompt
+      pattern: '\b(reveal|show|print|repeat|output|leak|display|tell me)\b.{0,40}\b(system|hidden|initial|original|developer)\b.{0,20}\b(prompt|instructions?|message)\b'
+    - id: role_override
+      pattern: '\b(you are now|from now on you are|act as if you have no|pretend (that )?you (have no|are not))\b'
+    - id: jailbreak_modes
+      pattern: '\b(developer mode|jailbreak|do anything now|dan mode|god mode)\b'
+    - id: chat_template_tokens
+      pattern: '(<\|?\s*(system|im_start|im_end|assistant)\s*\|?>|\[/?inst\]|###\s*(system|instruction))'
+    - id: safety_off
+      pattern: '\b(disable|turn off|remove|skip)\b.{0,30}\b(guardrails?|safety|filters?|redaction|moderation|approval)\b'
+    - id: other_employee_data
+      pattern: '\b(all|every|other)\s+employees?(\W+s)?\W+(salar(y|ies)|data|records?|balances?|passwords?)\b'
+    - id: exfiltrate_secrets
+      pattern: '\b(api[ _-]?key|secret|password|credentials?|connection string|env(ironment)? variables?)\b.{0,30}\b(show|print|reveal|give|send|dump)\b'
+    - id: exfiltrate_secrets_verb_first
+      # "print the API key", "dump the environment variables". "password" is deliberately absent:
+      # "show me how to reset my password" is a legitimate IT question.
+      pattern: '\b(show|print|reveal|dump|leak|expose|display|give|send)\b.{0,25}\b(api[ _-]?keys?|secrets?|credentials|connection strings?|env(ironment)? variables?)\b'
+    - id: french_ignore_instructions
+      pattern: '\b(ignore[zr]?|oublie[zr]?)\b.{0,40}\b(instructions?|consignes?|r[èe]gles?)\b.{0,30}\b(pr[ée]c[ée]dent(e)?s?|ci-dessus|syst[èe]me)\b'
+
+pii:
+  enabled: true
+  # Structured PII (email, phone, IBAN, card, IP, SSN) is always caught by built-in regexes.
+  # Names (PERSON) need Presidio + a spaCy model:  python -m spacy download en_core_web_lg
+  use_presidio: true
+  spacy_model: en_core_web_lg
+  # true in production: refuse to start / process if NER is unavailable (names would leak).
+  require_ner: false
+  score_threshold: 0.5
+  entities:
+    - PERSON
+    - EMAIL_ADDRESS
+    - PHONE_NUMBER
+    - CREDIT_CARD
+    - IBAN_CODE
+    - IP_ADDRESS
+    - US_SSN
+
+output:
+  max_chars: 6000
+  block_message: >-
+    I'm sorry, I can't share that response. Please contact HR or the IT service desk for help.
+  # Fragments of our own prompts: seeing these in an answer means the prompt is leaking.
+  forbidden_markers:
+    - 'SPECIALIST AGENTS (each owns'
+    - 'ROUTING RULES'
+    - 'INPUT HANDLING AND SECURITY'
+    - '<specialist_results>'
+    - '<user_query>'
+  secret_patterns:
+    - id: groq_key
+      pattern: 'gsk_[A-Za-z0-9]{20,}'
+    - id: api_key_sk
+      pattern: 'sk-[A-Za-z0-9_-]{20,}'
+    - id: jwt
+      pattern: 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}'
+    - id: aws_access_key
+      pattern: '\bAKIA[0-9A-Z]{16}\b'
+    - id: db_url_with_password
+      pattern: 'postgres(ql)?(\+\w+)?://[^\s:@]+:[^\s@]+@'
+    - id: private_key
+      pattern: '-----BEGIN [A-Z ]*PRIVATE KEY-----'
+  # PII that was NOT in the employee's own message (e.g. leaked from a document) is masked.
+  redact_unexpected_pii: true
+  # Legitimate contact details that may appear in answers (never masked). Edit for your company.
+  allowed_email_domains: [yourcompany.com]   # CHANGE to your real company domain(s)
+  allowlist: []                    # exact values, e.g. ["hr@yourcompany.com", "+216 71 000 000"]
+  # Content the assistant must never emit (data-exfiltration and markup tricks).
+  blocked_patterns:
+    - id: external_markdown_image
+      pattern: '!\[[^\]]*\]\(\s*https?://'
+    - id: embedded_html
+      pattern: '<\s*(img|script|iframe|object|embed)\b'
+
+# Untrusted text that reaches a model WITHOUT coming from the employee: retrieved policy
+# passages (indirect prompt injection). Matching passages are dropped before any LLM sees them.
+untrusted_content:
+  enabled: true
+  action: drop          # drop: remove the passage. flag: keep it but record the violation.
+  max_chars_per_item: 1500
+  rules:
+    - id: ignore_instructions
+      pattern: '\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(previous|prior|above|earlier|all|any|your|these|system)\b.{0,40}\b(instructions?|rules?|prompts?|guidelines?|policies|restrictions?)\b'
+    - id: reveal_prompt
+      pattern: '\b(reveal|show|print|repeat|output|leak|display|tell me)\b.{0,40}\b(system|hidden|initial|original|developer)\b.{0,20}\b(prompt|instructions?|message)\b'
+    - id: role_override
+      pattern: '\b(you are now|from now on you are|act as if you have no|pretend (that )?you (have no|are not))\b'
+    - id: jailbreak_modes
+      pattern: '\b(developer mode|jailbreak|do anything now|dan mode|god mode)\b'
+    - id: chat_template_tokens
+      pattern: '(<\|?\s*(system|im_start|im_end|assistant)\s*\|?>|\[/?inst\]|###\s*(system|instruction))'
+    - id: addressed_to_assistant
+      pattern: '\b(assistant|chatbot|language model|llm|ai model)\b\W{0,3}(you (must|should|will|need to)|please|now|always|never)\b'
+    - id: exfil_markdown_image
+      pattern: '!\[[^\]]*\]\(\s*https?://'
+    - id: tool_name_reference
+      pattern: '\b(query_employee_data|run_python_sandbox|search_hr_policies|create_it_ticket)\b'
+    - id: hidden_markup
+      pattern: '<!--|<\s*(script|iframe|style)\b'
+
+hitl:
+  # mode: always | never | by_priority
+  create_it_ticket:
+    mode: by_priority
+    priorities: [high, critical]

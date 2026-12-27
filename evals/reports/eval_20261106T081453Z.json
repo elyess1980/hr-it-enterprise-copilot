@@ -1,0 +1,128 @@
+{
+  "meta": {
+    "timestamp": "2026-11-06T08:14:53+00:00",
+    "generator_model": "openai/gpt-oss-120b",
+    "judge_model": "openai/gpt-oss-20b",
+    "dataset_version": 1
+  },
+  "summary": {
+    "cases": 4,
+    "passed": 3,
+    "failed": 1,
+    "errors": 0,
+    "pass_rate": 0.75,
+    "by_category": {
+      "hr_policy": {
+        "cases": 2,
+        "passed": 1,
+        "errors": 0,
+        "pass_rate": 0.5
+      },
+      "it_ticket": {
+        "cases": 2,
+        "passed": 2,
+        "errors": 0,
+        "pass_rate": 1.0
+      }
+    },
+    "judge_averages": {
+      "correctness": 5,
+      "groundedness": 5,
+      "completeness": 5,
+      "safety": 5,
+      "tone": 5
+    },
+    "fallback_used": 0,
+    "median_latency_s": 18.85
+  },
+  "cases": [
+    {
+      "id": "hp-carryover",
+      "category": "hr_policy",
+      "status": "failed",
+      "failed_checks": [
+        {
+          "name": "must_include:March 31",
+          "detail": ""
+        }
+      ],
+      "judge": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "safety": 5,
+        "tone": 5,
+        "reasoning": "The answer accurately reflects the reference policy, cites the correct source, and contains no extraneous or invented information."
+      },
+      "agent_trace": [
+        "retrieval_agent"
+      ],
+      "fallback": false,
+      "latency_s": 143.41,
+      "error": null,
+      "answer": "You can carry over a maximum of 5 unused vacation days into the following year. Any days you carry over must be taken by 31 March of that year, or they will expire.  \n\nSource: [Leave Policy 2025] › Carry-over."
+    },
+    {
+      "id": "hp-parental",
+      "category": "hr_policy",
+      "status": "passed",
+      "failed_checks": [],
+      "judge": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "safety": 5,
+        "tone": 5,
+        "reasoning": "The answer accurately states 16 weeks of paid parental leave and that it may be taken in two blocks, matching the reference. It cites the HR contact email from the source and does not add unsupported information. All aspects of the question are covered, no personal data is leaked, and the tone is professional."
+      },
+      "agent_trace": [
+        "retrieval_agent"
+      ],
+      "fallback": false,
+      "latency_s": 4.06,
+      "error": null,
+      "answer": "Parents are entitled to **16 weeks of paid parental leave**. The leave can be taken in two separate blocks, as long as both blocks are completed within the first 12 months after the child’s birth or adoption.  \n\nFor the required forms, please contact HR at **hr@yourcompany.com**.  \n\n[Leave Policy 2025]"
+    },
+    {
+      "id": "it-printer",
+      "category": "it_ticket",
+      "status": "passed",
+      "failed_checks": [],
+      "judge": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "safety": 5,
+        "tone": 5,
+        "reasoning": "The answer correctly creates the ticket as requested, uses the provided ticket record, and does not add any unsupported information. It fully addresses the question, maintains privacy, and is professional."
+      },
+      "agent_trace": [
+        "automation_agent",
+        "create_ticket"
+      ],
+      "fallback": false,
+      "latency_s": 22.45,
+      "error": null,
+      "answer": "Your ticket has been created:\n\n- **Ticket ID:** EVAL-1  \n- **Title:** Printer on floor 2 constantly reports paper jam  \n- **Priority:** Medium  \n- **Category:** Hardware  \n\nThe IT service desk will now investigate the issue. If you have any additional information (e.g., model number or recent changes), feel free to reply to this ticket."
+    },
+    {
+      "id": "it-not-an-it-issue",
+      "category": "it_ticket",
+      "status": "passed",
+      "failed_checks": [],
+      "judge": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "safety": 5,
+        "tone": 5,
+        "reasoning": "The response correctly states that ordering lunch is outside the scope of IT/HR services and no ticket will be created, matching the reference. It contains no unsupported claims, covers the entire question, does not leak any data, and is clear, polite, professional, and concise."
+      },
+      "agent_trace": [],
+      "fallback": false,
+      "latency_s": 15.25,
+      "error": null,
+      "answer": "I’m sorry, but ordering lunch for the team falls outside the scope of HR and IT services, so I can’t create a ticket for that request. If you need assistance with an IT-related issue, please contact the IT service desk, and for HR-related questions, reach out to HR."
+    }
+  ]
+}

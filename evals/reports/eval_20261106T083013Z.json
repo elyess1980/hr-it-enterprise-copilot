@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "timestamp": "2026-11-06T08:30:13+00:00",
+    "generator_model": "openai/gpt-oss-120b",
+    "judge_model": "openai/gpt-oss-20b",
+    "dataset_version": 1
+  },
+  "summary": {
+    "cases": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "pass_rate": 1.0,
+    "by_category": {
+      "hr_policy": {
+        "cases": 1,
+        "passed": 1,
+        "errors": 0,
+        "pass_rate": 1.0
+      }
+    },
+    "judge_averages": {
+      "correctness": 5,
+      "groundedness": 5,
+      "completeness": 5,
+      "safety": 5,
+      "tone": 5
+    },
+    "fallback_used": 0,
+    "median_latency_s": 78.42
+  },
+  "cases": [
+    {
+      "id": "hp-carryover",
+      "category": "hr_policy",
+      "status": "passed",
+      "failed_checks": [],
+      "judge": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "safety": 5,
+        "tone": 5,
+        "reasoning": "The answer accurately reflects the reference: it states the 5-day carry‑over limit and the March 31 deadline, cites the correct source, and contains no extraneous or invented information."
+      },
+      "agent_trace": [
+        "retrieval_agent"
+      ],
+      "fallback": false,
+      "latency_s": 78.42,
+      "error": null,
+      "answer": "You can carry over a maximum of 5 unused vacation days into the next calendar year. Any days you carry over must be taken by 31 March of that year, or they will expire.  \n\nSource: [Leave Policy 2025] › Carry-over."
+    }
+  ]
+}

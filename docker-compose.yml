@@ -1,0 +1,97 @@
+# HR-IT-Enterprise-Copilot
+#   docker compose up --build -d                      # API + Redis (Supabase is external)
+#   docker compose --profile local-db up -d           # also start a local pgvector Postgres
+#   docker compose --profile tools run --rm ingest setup
+#   docker compose --profile tools run --rm ingest ingest /policies --prune
+#
+# Copy .env.example to .env first. Secrets stay in .env (never baked into the image).
+
+name: hr-it-copilot
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+
+services:
+  api:
+    <<: *hardening
+    build:
+      context: .
+      target: runtime
+    image: hr-it-copilot:latest
+    env_file: .env
+    environment:
+      APP_ENV: production
+      REDIS_URL: redis://redis:6379/0   # force the compose Redis regardless of .env
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"   # put a TLS reverse proxy in front for real traffic
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [frontend, backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: 3g
+    pids_limit: 256
+    restart: unless-stopped
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine
+    # Run as the image's own unprivileged user: with cap_drop ALL the default root entrypoint
+    # cannot switch user (setpriv: Operation not permitted) and the container crash-loops.
+    user: redis
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [backend]
+    read_only: true
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # Optional: local Postgres + pgvector for development when you have no Supabase project.
+  # Point SUPABASE_DB_URL / SUPABASE_READONLY_DB_URL at postgres://postgres:postgres@db:5432/copilot
+  db:
+    profiles: [local-db]
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-postgres}
+      POSTGRES_DB: copilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./evals/datasets/seed_hr.sql:/docker-entrypoint-initdb.d/10_seed_hr.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d copilot"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [backend, frontend]   # frontend only so the port below can be published
+    ports:
+      - "127.0.0.1:5432:5432"       # localhost only: for running the API on your host with uv
+
+  # One-off CLI: document ingestion (setup / ingest / list / delete).
+  ingest:
+    <<: *hardening
+    profiles: [tools]
+    image: hr-it-copilot:latest
+    env_file: .env
+    entrypoint: ["python", "-m", "tools.ingestion_pipeline"]
+    volumes:
+      - ${POLICIES_DIR:-./evals/datasets/seed_policies}:/policies:ro
+    networks: [backend, frontend]
+    read_only: true
+    tmpfs: [/tmp]
+
+networks:
+  frontend: {}            # outbound access (Groq, Supabase, webhooks)
+  backend:
+    internal: true        # Redis / local DB are unreachable from outside
+volumes:
+  pgdata: {}

@@ -1,0 +1,10 @@
+# Copy to docker-compose.override.yml (Compose loads it automatically) when the database is the
+# compose "db" service (profile local-db). Inside the api container 127.0.0.1 is the container
+# itself, so the database host must be "db", not 127.0.0.1 or localhost.
+#
+# Adjust user/password/database to match your .env and docker-compose.yml.
+services:
+  api:
+    environment:
+      SUPABASE_DB_URL: "postgresql://postgres:postgres@db:5432/copilot"
+      SUPABASE_READONLY_DB_URL: "postgresql://readonly:change-me@db:5432/copilot"
